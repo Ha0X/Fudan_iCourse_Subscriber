@@ -12,22 +12,24 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 def main():
     connection = sqlite3.connect("data/icourse.db")
     connection.row_factory = sqlite3.Row
-    row = connection.execute(
+    rows = connection.execute(
         "SELECT sub_id, course_id, sub_title, date, transcript FROM lectures "
-        "WHERE sub_id = ? AND course_id = ?",
-        ("714716", "38883"),
-    ).fetchone()
+        "WHERE course_id = ? AND date IN (?, ?) ORDER BY date",
+        ("38883", "2026-11-25", "2026-12-02"),
+    ).fetchall()
     connection.close()
-    if row is None or not (row["transcript"] or "").strip():
-        raise RuntimeError("The selected lecture has no saved transcript")
+    if {row["date"] for row in rows} != {"2026-11-25", "2026-12-02"}:
+        raise RuntimeError("A requested lecture is missing from the saved database")
+    if any(not (row["transcript"] or "").strip() for row in rows):
+        raise RuntimeError("A requested lecture has no saved transcript")
 
-    payload = json.dumps(dict(row), ensure_ascii=False).encode("utf-8")
+    payload = json.dumps([dict(row) for row in rows], ensure_ascii=False).encode("utf-8")
     public_key = serialization.load_pem_public_key(
         os.environ["EXPORT_PUBLIC_KEY"].encode("ascii")
     )
     key = AESGCM.generate_key(bit_length=256)
     nonce = os.urandom(12)
-    associated_data = b"icourse-transcript:38883:714716:v1"
+    associated_data = b"icourse-transcripts:38883:2026-11-25:2026-12-02:v1"
     ciphertext = AESGCM(key).encrypt(nonce, payload, associated_data)
     wrapped_key = public_key.encrypt(
         key,
@@ -46,10 +48,11 @@ def main():
     }
     output = Path("encrypted-transcript")
     output.mkdir(exist_ok=True)
-    (output / "714716.encrypted.json").write_text(
+    (output / "selected-lectures.encrypted.json").write_text(
         json.dumps(envelope), encoding="utf-8"
     )
-    print(f"Exported lecture 714716, {len(row['transcript'])} transcript characters")
+    for row in rows:
+        print(f"Exported lecture {row['sub_id']}, {row['date']}, {len(row['transcript'])} transcript characters")
 
 
 if __name__ == "__main__":

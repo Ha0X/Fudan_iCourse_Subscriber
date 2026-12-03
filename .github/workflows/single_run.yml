@@ -1,5 +1,5 @@
 name: Single Run
-run-name: Export machine-learning transcript 714716
+run-name: Export machine-learning transcripts November 25 and December 2
 'on':
   workflow_dispatch:
     inputs:
@@ -67,7 +67,7 @@ jobs:
     - name: Upload encrypted transcript
       uses: actions/upload-artifact@v4
       with:
-        name: transcript-714716-encrypted
-        path: encrypted-transcript/714716.encrypted.json
+        name: selected-ml-transcripts-encrypted
+        path: encrypted-transcript/selected-lectures.encrypted.json
         retention-days: 1
         if-no-files-found: error
